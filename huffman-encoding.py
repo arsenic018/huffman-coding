@@ -50,11 +50,21 @@ def parse_args(argv):
 def read_input(filename, case_sensitive):
     # reads the whole file; lowercases it if case-insensitive
     try:
-        with open(filename, "r") as f:
-            text = f.read()
+        with open(filename, "rb") as f:
+            raw = f.read()
     except OSError:
         print("Error: could not open file '" + filename + "'")
         sys.exit(1)
+
+    # Windows PowerShell saves files as UTF-16 by default; detect it by its
+    # byte-order mark so we don't read the BOM and null bytes as characters
+    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+        text = raw.decode("utf-16")
+    else:
+        text = raw.decode("utf-8-sig", errors="replace")
+
+    # treat Windows line endings (\r\n) as a single newline
+    text = text.replace("\r\n", "\n")
 
     if not case_sensitive:
         text = text.lower()
@@ -91,6 +101,8 @@ def show_char(c):
         return "'\\t'"
     if c == "\r":
         return "'\\r'"
+    if not c.isprintable():
+        return "'\\x" + format(ord(c), "02x") + "'"
     return "'" + c + "'"
 
 
